@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Ujima SACCO - Loan Application</title>
+
+<style>
+/* ===== NAVBAR ===== */
+.navbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #0f172a;
+    padding: 15px 25px;
+}
+
+.navbar .logo {
+    color: white;
+    font-weight: bold;
+    font-size: 18px;
+}
+
+.navbar a {
+    color: white;
+    text-decoration: none;
+    margin-left: 15px;
+}
+
+.navbar a:hover {
+    color: #38bdf8;
+}
+
+/* ===== LOGO ===== */
+.logo-container {
+    text-align: center;
+    padding: 20px;
+    background: white;
+}
+
+.logo-container img {
+    width: 120px;
+}
+
+/* ===== MAIN CONTAINER ===== */
+.container {
+    max-width: 700px;
+    margin: 20px auto;
+    background: white;
+    padding: 25px;
+    border-radius: 10px;
+    box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+}
+
+/* ===== FORM ===== */
+label {
+    display: block;
+    margin-top: 15px;
+    font-weight: bold;
+}
+
+input, select {
+    width: 100%;
+    padding: 10px;
+    margin-top: 5px;
+    border: 1px solid #ccc;
+    border-radius: 5px;
+}
+
+button {
+    margin-top: 20px;
+    width: 100%;
+    padding: 12px;
+    background: #2563eb;
+    color: white;
+    border: none;
+    border-radius: 5px;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #1e40af;
+}
+
+/* ===== RESULT CARD ===== */
+.result-card {
+    margin-top: 20px;
+    padding: 15px;
+    border-radius: 8px;
+    background: #f1f5f9;
+    border-left: 5px solid #2563eb;
+}
+
+.result-item {
+    margin: 8px 0;
+}
+
+.decision {
+    font-weight: bold;
+}
+</style>
+</head>
+
+<body>
+
+<!-- NAVBAR -->
+<nav class="navbar">
+    <div class="logo">UJIMA SACCO</div>
+    <div>
+        <a href="index.html">Home</a>
+        <a href="index.html">Apply</a>
+        <a href="about.html">About</a>
+    </div>
+</nav>
+
+<!-- LOGO -->
+<div class="logo-container">
+    <img src="logo.png" alt="Logo">
+</div>
+
+<!-- FORM -->
+<div class="container">
+
+<h2>Loan Application</h2>
+
+<form id="loanForm">
+
+<label>Full Name</label>
+<input type="text" id="name" required />
+
+<label>Occupation</label>
+<select id="occupation">
+    <option value="formal">Formal Employee</option>
+    <option value="vendor">Market Vendor</option>
+    <option value="self">Self Employed</option>
+</select>
+
+<label>Loan Amount (KES)</label>
+<input type="number" id="amount" required />
+
+<label>Number of Children</label>
+<input type="number" id="children" value="0" />
+
+<label>Children Under 5</label>
+<input type="number" id="childrenUnder5" value="0" />
+
+<button type="submit">Submit Application</button>
+
+</form>
+
+<!-- RESULT DIV -->
+<div id="result"></div>
+
+</div>
+
+<script>
+document.getElementById("loanForm").addEventListener("submit", async function (e) {
+    e.preventDefault();
+
+    const resultDiv = document.getElementById("result");
+
+    const data = {
+        name: document.getElementById("name").value.trim(),
+        occupation: document.getElementById("occupation").value,
+        amount: Number(document.getElementById("amount").value),
+        children: Number(document.getElementById("children").value),
+        childrenUnder5: Number(document.getElementById("childrenUnder5").value),
+        message: "Loan request"
+    };
+
+    console.log("SENDING DATA:", data);
+
+    try {
+        resultDiv.innerHTML = "<p>⏳ Processing application...</p>";
+
+        const response = await fetch(
+            "https://mahlu.app.n8n.cloud/webhook/loan",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(data)
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error(`HTTP Error: ${response.status}`);
+        }
+
+        const text = await response.text();
+
+        const result = text
+            ? JSON.parse(text)
+            : { riskScore: 0, decision: "No response received" };
+
+        resultDiv.innerHTML = `
+            <div class="result-card">
+
+                <h2>📋 Application Result</h2>
+
+                <div class="result-item">
+                    <strong>👤 Name:</strong> ${data.name}
+                </div>
+
+                <div class="result-item">
+                    <strong>💼 Occupation:</strong> ${data.occupation}
+                </div>
+
+                <div class="result-item">
+                    <strong>💰 Loan Amount:</strong> KES ${data.amount.toLocaleString()}
+                </div>
+
+                <div class="result-item">
+                    <strong>📊 Risk Score:</strong> ${result.riskScore ?? "N/A"}
+                </div>
+
+                <div class="result-item decision">
+                    <strong>✅ Decision:</strong> ${result.decision ?? "Pending"}
+                </div>
+
+                ${
+                    result.hunterSummary
+                        ? `<div style="margin-top:10px;">
+                            <h3>🎯 Hunter Review Brief</h3>
+                            <p style="white-space: pre-line;">${result.hunterSummary}</p>
+                        </div>`
+                        : ""
+                }
+
+            </div>
+        `;
+
+    } catch (error) {
+        console.error(error);
+
+        resultDiv.innerHTML = `
+            <div class="result-card" style="border-left-color:red;">
+                <h2>❌ Error</h2>
+                <p>Failed to submit application. Check webhook or network.</p>
+            </div>
+        `;
+    }
+});
+</script>
+<!-- FOOTER -->
+<footer>
+  © 2026 Ujima SACCO AI System | Ethical AI for Financial Inclusion
+</footer>
+
+</body>
+</html>
